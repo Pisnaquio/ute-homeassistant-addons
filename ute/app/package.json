@@ -31,11 +31,11 @@
     "fs-extra": "^11.2.0",
     "node-schedule": "^2.1.2",
     "pdf-parse": "^2.4.5",
-    "playwright": "^1.65.1",
+    "playwright": "^1.65.2",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
-    "nodemon": "^3.1.11"
+    "nodemon": "^3.1.14"
   },
   "overrides": {
     "qs": "^6.15.3"
