@@ -2,7 +2,8 @@
 
 // Feriados nacionales usados para el split TRT en este proyecto.
 // Incluye fechas observadas cuando la norma uruguaya desplaza 19/4, 18/5, 1/5 y 12/10.
-// El usuario confirmó esta lista para 2023-2026.
+// El usuario confirmó esta lista para 2023-2026. 2027 se calculó con las mismas reglas
+// (sin los que caen en fin de semana) y está pendiente de confirmar.
 const URUGUAY_HOLIDAYS = [
   '06-01-2023',
   '20-02-2023',
@@ -51,7 +52,18 @@ const URUGUAY_HOLIDAYS = [
   '25-08-2026',
   '12-10-2026',
   '02-11-2026',
-  '25-12-2026'
+  '25-12-2026',
+  '01-01-2027',
+  '06-01-2027',
+  '08-02-2027',
+  '09-02-2027',
+  '25-03-2027',
+  '26-03-2027',
+  '19-04-2027',
+  '17-05-2027',
+  '25-08-2027',
+  '11-10-2027',
+  '02-11-2027'
 ];
 
 function getUruguayHolidaySet() {
