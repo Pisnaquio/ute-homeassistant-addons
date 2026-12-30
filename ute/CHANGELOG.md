@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.16 — tarifas 2027
+
+- Incorpora los precios de la Tarifa Residencial Triple Horario que rigen desde el 1° de enero de 2027. Los períodos que cierran en 2026 se siguen calculando con la tarifa 2026.
+- El período que cruza el cambio de año reparte los precios por días, igual que la factura de UTE.
+- Agrega los feriados de 2027 para separar la Punta entre días hábiles y no hábiles.
+- Corrige los horarios de Punta, Llano y Valle en los textos del dashboard, según el pliego de UTE.
+
 ## 0.3.15 — Node.js 26 y dependencias al día
 
 - La imagen pasa de Node.js 24.22.1 a 26.13.0.

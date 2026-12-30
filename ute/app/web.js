@@ -6,6 +6,7 @@ const fs      = require('fs-extra');
 const path    = require('path');
 const { loadPeriodDetail, savePeriodDetail } = require('./lib/period_detail_store');
 const { URUGUAY_HOLIDAYS } = require('./lib/uruguay_holidays');
+const { TARIFAS, tarifaParaPeriodo } = require('./lib/tariffs');
 const { ensureRuntimeDirs, runtimePaths } = require('./lib/runtime_env');
 const { buildDisplayContext } = require('./lib/portal_context');
 const { SyncManager } = require('./lib/sync_manager');
@@ -1737,53 +1738,54 @@ function buildDashboardHTML(isDemo = false) {
   <!-- Tariff structure -->
   <div class="tariff-struct-card">
     <div class="section-title">🧾 Estructura tarifaria — TRT Residencial Triple</div>
-    <div class="tariff-struct-subtitle">Precios en $UYU sin IVA · vigentes según última factura (Marzo 2026) · IVA 22% aplica sobre energía + potencia (cargo fijo y alumbrado NO son gravables)</div>
+    <div class="tariff-struct-subtitle">Precios en $UYU sin IVA · hasta el 31/12/2026 → desde el 01/01/2027 · IVA 22% aplica sobre energía + potencia (cargo fijo y alumbrado NO son gravables)</div>
     <div class="tariff-struct-cols">
       <div>
         <div class="tariff-col-title">Energía (por kWh)</div>
         <div class="tl punta">
           <span class="tl-label">Punta — días hábiles</span>
-          <span class="tl-value">$12,034</span>
+          <span class="tl-value">$12,034 → $12,611</span>
         </div>
         <div class="tl punta-nh">
           <span class="tl-label">Punta — días no hábiles</span>
-          <span class="tl-value">$5,172</span>
+          <span class="tl-value">$5,172 → $5,354</span>
         </div>
         <div class="tl llano">
           <span class="tl-label">Llano</span>
-          <span class="tl-value">$5,172</span>
+          <span class="tl-value">$5,172 → $5,354</span>
         </div>
         <div class="tl valle">
           <span class="tl-label">Valle</span>
-          <span class="tl-value">$2,443</span>
+          <span class="tl-value">$2,443 → $2,650</span>
         </div>
       </div>
       <div>
         <div class="tariff-col-title">Cargos fijos (por mes, sin IVA)</div>
         <div class="tl fixed">
           <span class="tl-label">Cargo fijo conexión</span>
-          <span class="tl-value">$488</span>
+          <span class="tl-value">$488 → $511,40</span>
         </div>
         <div class="tl fixed">
           <span class="tl-label">Potencia contratada 5 kW</span>
-          <span class="tl-value">$416</span>
+          <span class="tl-value">$416 → $433,50</span>
         </div>
         <div class="tl fixed">
           <span class="tl-label">Alumbrado público</span>
-          <span class="tl-value">$326</span>
+          <span class="tl-value">$326 → $339</span>
         </div>
         <div class="tl divider">
           <span class="tl-label">Total fijos estimado c/IVA</span>
-          <span class="tl-value">~$1,430</span>
+          <span class="tl-value">~$1.322 → ~$1.380</span>
         </div>
       </div>
       <div>
         <div class="tariff-col-title">Notas</div>
         <div class="tariff-note">
           <p>• El IVA 22% aplica sobre energía consumida y potencia — cargo fijo y alumbrado NO son gravables</p>
-          <p>• Punta hábiles: 17:30–22:30 h días de semana</p>
-          <p>• Valle: 22:30–06:00 h todos los días</p>
-          <p>• Llano: resto de horas (incluye fines de semana y feriados)</p>
+          <p>• Punta: 4 horas seguidas a elección entre 17:00 y 23:00, lunes a viernes; fines de semana y feriados se cobra como Llano</p>
+          <p>• Valle: 00:00–07:00 h todos los días</p>
+          <p>• Llano: resto de horas</p>
+          <p>• El período que cruza el cambio de tarifa se calcula repartiendo por días, igual que la factura de UTE</p>
           <p>• El <b>$/kWh efectivo</b> de la tabla incluye todos los cargos fijos prorrateados</p>
         </div>
       </div>
@@ -2541,17 +2543,15 @@ function updateTramoChart() {
 
 // ─── Table ────────────────────────────────────────────────────────────────────
 // Tariff rates for energy cost estimate (without IVA)
-// Punta blended: ~71% hábiles × $12.034 + ~29% no-hábiles × $5.172 ≈ $9.54
-const RATE_PUNTA_BLEND = 9.54;
-const RATE_VALLE = 2.443;
-const RATE_LLANO = 5.172;
 const IVA = 1.22;
 
 function estimatedEnergyCost(d) {
   if (!d.punta_kwh && !d.valle_kwh && !d.llano_kwh) return null;
-  const varCost = (d.punta_kwh||0) * RATE_PUNTA_BLEND
-                + (d.valle_kwh||0) * RATE_VALLE
-                + (d.llano_kwh||0) * RATE_LLANO;
+  const bounds = getPeriodBounds(d);
+  const t = tarifaParaPeriodo(bounds.start, bounds.end);
+  const varCost = (d.punta_kwh||0) * t.PUNTA_BLEND
+                + (d.valle_kwh||0) * t.R_V
+                + (d.llano_kwh||0) * t.R_L;
   return Math.round(varCost * IVA);
 }
 
@@ -2599,14 +2599,13 @@ function updateTable() {
 }
 
 // ─── Factura card renderer ────────────────────────────────────────────────────
-// Tariff constants (TRT TRIPLERES17, verified March 2026 invoice)
-const TARIFA = { R_PH: 12.034, R_PNH: 5.172, R_V: 2.443, R_L: 5.172,
-                 POTENCIA: 416, CARGO_FIJO: 488, ALUMBRADO: 326.22 };
+const TARIFAS = ${JSON.stringify(TARIFAS)};
+${tarifaParaPeriodo.toString()}
 
 function calcFactura(pKwh, vKwh, lKwh, periodoInicio, periodoFin) {
   const { totDays, habCount, noHabCount } = countBillingDays(periodoInicio, periodoFin);
 
-  const t = TARIFA;
+  const t = tarifaParaPeriodo(periodoInicio, periodoFin);
   const pHab   = totDays > 0 ? pKwh * (habCount   / totDays) : 0;
   const pNoHab = totDays > 0 ? pKwh * (noHabCount / totDays) : 0;
   const ePH    = pHab   * t.R_PH;
@@ -2622,12 +2621,19 @@ function calcFactura(pKwh, vKwh, lKwh, periodoInicio, periodoFin) {
            ePH, ePNH, eV, eL, eTotal, gravable, iva, total };
 }
 
+// Aviso para los períodos que mezclan dos tarifas (precios promedio por días).
+function tarifaNota(t) {
+  if (t.tramos.length < 2) return '';
+  return ' · Precios promediados por cambio de tarifa: ' +
+    t.tramos.map(x => x.dias + ' días a la vigente desde ' + x.desde).join(' + ');
+}
+
 function renderFacturaCard(opts) {
   const { pHab, pNoHab, habCount, noHabCount,
           pKwh, vKwh, lKwh, ePH, ePNH, eV, eL, eTotal, gravable, iva, total,
           periodo_inicio, periodo_fin, dias_count, costo_real, label, is_current } = opts;
 
-  const t = TARIFA;
+  const t = tarifaParaPeriodo(periodo_inicio, periodo_fin);
   const fmt     = n => '$\u202f' + Math.round(n).toLocaleString('es-UY');
   const fmtKwh  = n => (+n).toLocaleString('es-UY', {maximumFractionDigits: 1});
   const fmtRate = n => '$' + n.toFixed(3).replace('.', ',');
@@ -2730,11 +2736,11 @@ function renderFacturaCard(opts) {
           fHdr('⚡ ENERGÍA CONSUMIDA (sin IVA)') +
           fRow('frow-punta',    'Punta días hábiles (' + habCount + ' días del período)',       fmtKwh(pHab),   fmtRate(t.R_PH),  fmt(ePH))  +
           fRow('frow-punta-nh', 'Punta días no hábiles (' + noHabCount + ' días del período)',  fmtKwh(pNoHab), fmtRate(t.R_PNH), fmt(ePNH)) +
-          fRow('frow-llano',    'Llano (08:00–17:30 + 22:30–00:00 h)',                          fmtKwh(lKwh),   fmtRate(t.R_L),   fmt(eL))   +
-          fRow('frow-valle',    'Valle (00:00–08:00 h · todos los días)',                        fmtKwh(vKwh),   fmtRate(t.R_V),   fmt(eV))   +
+          fRow('frow-llano',    'Llano (resto de las horas)',                          fmtKwh(lKwh),   fmtRate(t.R_L),   fmt(eL))   +
+          fRow('frow-valle',    'Valle (00:00–07:00 h · todos los días)',                        fmtKwh(vKwh),   fmtRate(t.R_V),   fmt(eV))   +
           fRow('frow-sub',      'Subtotal energía',  fmtKwh(totalKwh), '', fmt(eTotal)) +
           fHdr('📋 BASE GRAVABLE + IVA') +
-          fRow('frow-fixed', 'Potencia contratada (5 kW × $83,20) — gravable', '', '', fmt(t.POTENCIA)) +
+          fRow('frow-fixed', 'Potencia contratada (5 kW × $' + t.POTENCIA_KW.toFixed(2).replace('.', ',') + ') — gravable', '', '', fmt(t.POTENCIA)) +
           fRow('frow-grav',  'Base gravable (energía + potencia)', '', '', fmt(gravable)) +
           fRow('frow-iva',   'IVA 22% sobre base gravable',         '', '', fmt(iva))      +
           fHdr('🏠 CARGOS FIJOS (no gravables)') +
@@ -2744,7 +2750,7 @@ function renderFacturaCard(opts) {
         '</tbody>' +
       '</table>' +
       '<div class="factura-footer">' +
-        '<span>⚠ ' + noteText + '</span>' +
+        '<span>⚠ ' + noteText + tarifaNota(t) + '</span>' +
         '<div class="factura-cmp">' + realCompar + projBadge + mkBadge(diffCost, pctCost, ' $UYU proyectado') + mkBadge(diffKwh, pctKwh, ' kWh proyectados') + '</div>' +
       '</div>' +
     '</div>';
@@ -3164,13 +3170,12 @@ async function loadCurrent() {
     // ── Bill calculation (TRT TRIPLERES17, verified against March 2026 invoice) ──
     // IVA 22% applies ONLY on: energy + potencia. Cargo fijo and alumbrado are NOT gravable.
     // Verified: (energy + potencia) × 1.22 + cargo_fijo + alumbrado = exact total ✓
-    const R_PH  = 12.034;  // Punta hábiles $/kWh
-    const R_PNH = 5.172;   // Punta no hábiles $/kWh
-    const R_V   = 2.443;   // Valle $/kWh
-    const R_L   = 5.172;   // Llano $/kWh
-    const POTENCIA  = 416; // Potencia 5 kW × $83.20 — gravable
-    const CARGO_FIJO= 488; // Cargo fijo conexión — NOT gravable
-    const ALUMBRADO = 326.22; // Alumbrado público — NOT gravable
+    const {
+      R_PH, R_PNH, R_V, R_L,
+      POTENCIA,   // Potencia 5 kW — gravable
+      CARGO_FIJO, // Cargo fijo conexión — NOT gravable
+      ALUMBRADO   // Alumbrado público — NOT gravable
+    } = tarifaParaPeriodo(d.periodo_inicio, d.periodo_fin);
 
     const { totDays: totDays2, habCount, noHabCount } = countBillingDays(d.periodo_inicio, d.periodo_fin);
 
@@ -3285,7 +3290,7 @@ async function loadCurrent() {
 
       document.getElementById('ttNote').innerHTML =
         'Período: ' + d.periodo_inicio + ' → ' + d.periodo_fin + ' · ' + (d.dias||[]).length + ' días de datos<br>' +
-        'Split punta: proporción días hábiles/no hábiles del período, incluyendo feriados nacionales confirmados 2023-2026<br>' +
+        'Split punta: proporción días hábiles/no hábiles del período, incluyendo feriados nacionales 2023-2027<br>' +
         'Comparativa de costo en el KPI: estimado de hoy vs el mismo avance del período anterior. En la lectura rápida de abajo, la proyección se compara contra la última factura cerrada.';
     } else {
       currentTrend.innerHTML = '';
@@ -3293,7 +3298,7 @@ async function loadCurrent() {
       estTrend.innerHTML = '';
       document.getElementById('ttNote').innerHTML =
         'Período: ' + d.periodo_inicio + ' → ' + d.periodo_fin + ' · ' + (d.dias||[]).length + ' días de datos<br>' +
-        'Split punta: proporción días hábiles/no hábiles del período, incluyendo feriados nacionales confirmados 2023-2026';
+        'Split punta: proporción días hábiles/no hábiles del período, incluyendo feriados nacionales 2023-2027';
     }
 
     document.getElementById('ttBody').innerHTML =

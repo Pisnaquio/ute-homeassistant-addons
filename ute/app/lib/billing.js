@@ -1,16 +1,7 @@
 'use strict';
 
 const { getUruguayHolidaySet } = require('./uruguay_holidays');
-
-const TARIFA = {
-  R_PH: 12.034,
-  R_PNH: 5.172,
-  R_V: 2.443,
-  R_L: 5.172,
-  POTENCIA: 416,
-  CARGO_FIJO: 488,
-  ALUMBRADO: 326.22
-};
+const { TARIFAS, tarifaParaPeriodo } = require('./tariffs');
 
 function parsePortalDate(text) {
   const [day, month, year] = String(text || '').split('-').map(Number);
@@ -51,15 +42,15 @@ function countBillingDays(periodoInicio, periodoFin, options = {}) {
   return { totDays, habCount, noHabCount };
 }
 
-function calcFacturaFromSplit(pHab, pNoHab, vKwh, lKwh, counts = {}) {
-  const ePH = pHab * TARIFA.R_PH;
-  const ePNH = pNoHab * TARIFA.R_PNH;
-  const eV = vKwh * TARIFA.R_V;
-  const eL = lKwh * TARIFA.R_L;
+function calcFacturaFromSplit(pHab, pNoHab, vKwh, lKwh, counts = {}, tarifa = TARIFAS[0]) {
+  const ePH = pHab * tarifa.R_PH;
+  const ePNH = pNoHab * tarifa.R_PNH;
+  const eV = vKwh * tarifa.R_V;
+  const eL = lKwh * tarifa.R_L;
   const eTotal = ePH + ePNH + eV + eL;
-  const gravable = eTotal + TARIFA.POTENCIA;
+  const gravable = eTotal + tarifa.POTENCIA;
   const iva = gravable * 0.22;
-  const total = gravable + iva + TARIFA.CARGO_FIJO + TARIFA.ALUMBRADO;
+  const total = gravable + iva + tarifa.CARGO_FIJO + tarifa.ALUMBRADO;
 
   return {
     ...counts,
@@ -82,11 +73,12 @@ function calcFactura(pKwh, vKwh, lKwh, periodoInicio, periodoFin, options = {}) 
 
   const pHab = totDays > 0 ? pKwh * (habCount / totDays) : 0;
   const pNoHab = totDays > 0 ? pKwh * (noHabCount / totDays) : 0;
-  return calcFacturaFromSplit(pHab, pNoHab, vKwh, lKwh, counts);
+  return calcFacturaFromSplit(pHab, pNoHab, vKwh, lKwh, counts, tarifaParaPeriodo(periodoInicio, periodoFin));
 }
 
 module.exports = {
-  TARIFA,
+  TARIFAS,
+  tarifaParaPeriodo,
   parsePortalDate,
   formatPortalDate,
   countBillingDays,
